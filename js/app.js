@@ -168,8 +168,9 @@ $('#d-go').onclick = async () => {
       if (!refFile) throw new Error('Choisis la vidéo de référence.');
       status(p, 'Analyse des mouvements de la vidéo…', 0);
       motion = await extractMotion(refFile, {
-        fps: 12, maxSeconds: +$('#d-max').value, mirror: $('#d-mirror').checked,
-        onProgress: v => status(p, 'Analyse des mouvements de la vidéo… ' + Math.round(v * 100) + ' %', v * 0.5)
+        fps: 10, maxSeconds: +$('#d-max').value, mirror: $('#d-mirror').checked,
+        onStage: msg => status(p, msg, 0),
+        onProgress: v => status(p, 'Analyse des mouvements… ' + Math.round(v * 100) + ' %', v * 0.5)
       });
       duree = motion.duration;
     } else {

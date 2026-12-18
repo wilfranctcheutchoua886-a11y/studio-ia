@@ -141,32 +141,74 @@ async function extractMotion(file, opts) {
   await waitEvent(video, 'loadeddata', 15000);
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) throw new Error('Vidéo illisible.');
-  const lm = await loadMediaPipe();
+  if (opts.onStage) opts.onStage('Chargement du détecteur de pose (la première fois, cela peut prendre une minute)…');
+  const lm = await Promise.race([
+    loadMediaPipe(),
+    new Promise((_, ko) => setTimeout(() => ko(new Error("Le détecteur de pose ne se charge pas. Vérifie ta connexion Internet, ou utilise l'APK où il est déjà inclus.")), 90000))
+  ]);
   await setMpMode('VIDEO');
-  const fps = opts.fps || 12;
-  const dur = Math.min(video.duration || 10, opts.maxSeconds || 15);
+  const fps = opts.fps || 10;
+  const dur = Math.min(video.duration || 10, opts.maxSeconds || 8);
   const n = Math.max(2, Math.floor(dur * fps));
-  const raw = [];
-  for (let i = 0; i < n; i++) {
-    const t = i / fps;
-    await seekTo(video, t);
-    let L = null;
+  const toPts = L => {
+    const pts = {};
+    for (const k of JN) {
+      const p = L[LM_IDX[k]];
+      const kk = opts.mirror ? SWAPK[k] : k;
+      pts[kk] = { x: (opts.mirror ? 1 - p.x : p.x) * vw, y: p.y * vh, v: p.visibility == null ? 1 : p.visibility };
+    }
+    return pts;
+  };
+  const detect = (t, ts) => {
     try {
-      const res = lm.detectForVideo(video, Math.round(t * 1000) + 1);
-      if (res && res.landmarks && res.landmarks.length) L = res.landmarks[0];
-    } catch (e) { L = null; }
-    if (L) {
-      const pts = {};
-      for (const k of JN) {
-        const p = L[LM_IDX[k]];
-        const kk = opts.mirror ? SWAPK[k] : k;
-        pts[kk] = { x: (opts.mirror ? 1 - p.x : p.x) * vw, y: p.y * vh, v: p.visibility == null ? 1 : p.visibility };
-      }
-      raw.push(pts);
-    } else raw.push(null);
-    if (opts.onProgress) opts.onProgress((i + 1) / n);
+      const res = lm.detectForVideo(video, ts);
+      if (res && res.landmarks && res.landmarks.length) return toPts(res.landmarks[0]);
+    } catch (e) { /* image ignorée */ }
+    return null;
+  };
+  const samples = [];          /* { t, pts } relevés pendant la lecture */
+  if (opts.onStage) opts.onStage('Analyse des mouvements…');
+  if (video.requestVideoFrameCallback) {
+    /* lecture unique de la vidéo : beaucoup plus rapide que de sauter image par image */
+    await new Promise((resolve, reject) => {
+      let next = 0, lastTs = 0, done = false;
+      const finish = () => { if (!done) { done = true; video.pause(); resolve(); } };
+      const guard = setTimeout(finish, (dur + 20) * 1000);
+      video.onended = finish;
+      video.onerror = () => { if (!done) { done = true; reject(new Error('Vidéo illisible.')); } };
+      const cb = (now, meta) => {
+        if (done) return;
+        const t = meta.mediaTime;
+        if (t >= dur) { clearTimeout(guard); finish(); return; }
+        if (t >= next) {
+          lastTs = Math.max(lastTs + 1, Math.round(t * 1000) + 1);
+          samples.push({ t, pts: detect(t, lastTs) });
+          next = t + 1 / fps;
+          if (opts.onProgress) opts.onProgress(Math.min(1, t / dur));
+        }
+        video.requestVideoFrameCallback(cb);
+      };
+      video.requestVideoFrameCallback(cb);
+      video.currentTime = 0;
+      video.play().catch(err => { if (!done) { done = true; reject(err); } });
+    });
+  } else {
+    for (let i = 0; i < n; i++) {
+      const t = i / fps;
+      await seekTo(video, t);
+      samples.push({ t, pts: detect(t, Math.round(t * 1000) + 1) });
+      if (opts.onProgress) opts.onProgress((i + 1) / n);
+    }
   }
   URL.revokeObjectURL(url);
+  /* remise sur une grille régulière : image la plus proche dans le temps */
+  const raw = [];
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / fps;
+    while (j + 1 < samples.length && Math.abs(samples[j + 1].t - t) <= Math.abs(samples[j].t - t)) j++;
+    raw.push(samples.length ? samples[j].pts : null);
+  }
   const good = raw.filter(Boolean);
   if (good.length < Math.max(3, n * 0.2)) throw new Error('La personne est trop peu visible dans la vidéo de référence.');
   return motionFromPoints(raw, fps);
