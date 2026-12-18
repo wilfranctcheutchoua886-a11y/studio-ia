@@ -1,0 +1,31 @@
+:root{--bg:#0f1115;--card:#181c23;--line:#2c3340;--txt:#eef1f6;--mut:#9aa4b5;--acc:#6c5ce7;--ok:#00b894}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0 auto;padding:14px 16px 40px;max-width:640px;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header h1{margin:0;font-size:1.45rem}
+header small{color:var(--mut);display:block;margin:2px 0 12px}
+nav{display:flex;gap:6px;margin-bottom:14px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+nav button{flex:1;padding:11px 2px;background:var(--card);color:#bbb;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:.92rem}
+nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+section{display:none}
+section.on{display:block}
+label{display:block;margin:14px 0 5px;font-size:.92rem;color:var(--mut)}
+label.ligne{display:flex;gap:8px;align-items:center;color:var(--txt)}
+input,textarea,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit}
+input[type=checkbox]{width:auto}
+input[type=range]{padding:0}
+.aide{color:var(--mut);font-size:.88rem;margin:6px 0}
+.go{display:block;width:100%;margin-top:18px;padding:15px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:inherit;font-weight:700;font-size:1.02rem}
+.go.sec{background:#2d3646;margin-top:10px;font-weight:600;font-size:.95rem}
+.go:disabled{opacity:.5}
+.etat{margin-top:12px;color:#ffd166;white-space:pre-wrap;min-height:1.2em}
+.barre{height:6px;background:#242b38;border-radius:4px;margin-top:12px;overflow:hidden}
+.barre i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.res img,.res video,.res audio{width:100%;margin-top:14px;border-radius:12px;background:#000}
+canvas#d-points,canvas#d-apercu{width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px;background:#000;margin-top:8px;display:block}
+canvas#d-points{touch-action:none}
+footer{margin-top:34px;text-align:center;font-size:.85rem}
+footer a{color:#8fd3ff}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#1f2937;color:#fff;padding:11px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center;z-index:50}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}

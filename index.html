@@ -4,225 +4,155 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Studio IA</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#0f1115;color:#eee;max-width:640px;margin:auto}
-h1{font-size:1.4rem;margin:0 0 12px}
-nav{display:flex;gap:6px;margin-bottom:14px}
-nav button{flex:1;padding:10px 2px;background:#1c2028;color:#bbb;border:0;border-radius:8px}
-nav button.on{background:#6c5ce7;color:#fff}
-section{display:none}section.on{display:block}
-label{display:block;margin:12px 0 4px;font-size:.9rem;color:#aab}
-input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #333a47;background:#181c23;color:#eee;font:inherit}
-input[type=checkbox]{width:auto}
-.go{width:100%;margin-top:16px;padding:14px;border:0;border-radius:10px;background:#00b894;color:#fff;font-size:1rem;font-weight:700}
-.go:disabled{opacity:.5}
-.etat{margin-top:12px;color:#ffd166;white-space:pre-wrap}
-.res img,.res video,.res audio{width:100%;margin-top:12px;border-radius:10px}
-.res a{display:block;margin-top:8px;color:#8fd3ff}
-.prix{font-size:.8rem;color:#8a93a5;margin-top:6px}
-details{background:#181c23;border-radius:8px;padding:10px;margin-bottom:12px}
-</style>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<h1>Studio IA</h1>
+<header>
+  <h1>Studio IA</h1>
+  <small>Tout se calcule sur ton téléphone : aucun serveur, aucun crédit, aucune clé.</small>
+</header>
 
-<details id="reglages">
-<summary>Clé API fal.ai</summary>
-<label for="cle">Colle ta clé (créée sur fal.ai/dashboard/keys)</label>
-<input id="cle" type="password" autocomplete="off">
-<div class="prix">La clé reste sur cet appareil. Ne partage pas ce fichier une fois la clé enregistrée dans ton navigateur, et ne publie pas l'appli en ligne avec ta clé.</div>
-</details>
-
-<nav>
-<button data-t="danse" class="on">Danse</button>
-<button data-t="image">Image</button>
-<button data-t="video">Vidéo</button>
-<button data-t="musique">Musique</button>
+<nav id="onglets">
+  <button data-t="danse" class="on">Danse</button>
+  <button data-t="image">Image</button>
+  <button data-t="video">Vidéo</button>
+  <button data-t="musique">Musique</button>
 </nav>
 
+<!-- ===== DANSE ===== -->
 <section id="danse" class="on">
-<label>Photo (personne bien visible, de préférence en pied)</label>
-<input id="photo" type="file" accept="image/*">
-<label>Vidéo de danse de référence (30 s max, 20 Mo max)</label>
-<input id="ref" type="file" accept="video/*">
-<label>Qualité</label>
-<select id="qd"><option value="standard">Standard (0,126 $/s)</option><option value="pro">Pro, meilleure (0,168 $/s)</option></select>
-<label><input id="son" type="checkbox" checked> Garder le son de la vidéo</label>
-<div class="prix">10 s ≈ 1,26 $ (Standard) ou 1,68 $ (Pro). Utilise ta photo ou celle d'une personne d'accord.</div>
-<button class="go">Faire danser</button>
-<div class="etat"></div><div class="res"></div>
+  <p class="aide">Ta photo bouge comme une marionnette : les bras, les jambes et la tête suivent une danse. Ce n'est pas une vidéo réaliste d'IA.</p>
+
+  <label for="d-photo">1. Photo (personne entière, de face, fond simple)</label>
+  <input id="d-photo" type="file" accept="image/*">
+
+  <div id="d-editeur" hidden>
+    <p class="aide" id="d-aide-points">Les points rouges (côté droit de l'image), bleus (côté gauche) et jaune (tête) doivent être sur les articulations. Fais-les glisser avec le doigt.</p>
+    <canvas id="d-points"></canvas>
+    <button class="go sec" id="d-detect">Détecter la personne automatiquement</button>
+  </div>
+
+  <label for="d-mvt">2. Mouvement</label>
+  <select id="d-mvt">
+    <option value="preset:afro">Danse : Afro (hanches et bras)</option>
+    <option value="preset:rebond">Danse : Rebond joyeux</option>
+    <option value="preset:mains">Danse : Mains en l'air</option>
+    <option value="preset:pas">Danse : Pas chassé</option>
+    <option value="preset:robot">Danse : Robot</option>
+    <option value="video">Copier une vidéo de référence</option>
+  </select>
+
+  <div id="d-ref" hidden>
+    <label for="d-video">Vidéo de référence (une personne qui danse, bien visible)</label>
+    <input id="d-video" type="file" accept="video/*">
+    <label for="d-max">Durée copiée</label>
+    <select id="d-max"><option value="8">8 secondes</option><option value="15" selected>15 secondes</option><option value="30">30 secondes</option></select>
+    <label class="ligne"><input id="d-mirror" type="checkbox"> Inverser gauche / droite</label>
+    <p class="aide">Cette option charge un détecteur de pose (environ 6 Mo) la première fois et demande Internet. Dans l'APK, il est déjà inclus.</p>
+  </div>
+
+  <div id="d-pre">
+    <label for="d-duree">Durée</label>
+    <select id="d-duree"><option value="8">8 secondes</option><option value="12" selected>12 secondes</option><option value="20">20 secondes</option><option value="30">30 secondes</option></select>
+    <label for="d-tempo">Rythme</label>
+    <select id="d-tempo"><option value="84">Lent</option><option value="104" selected>Normal</option><option value="124">Rapide</option></select>
+  </div>
+
+  <label for="d-son">3. Son</label>
+  <select id="d-son">
+    <option value="musique">Musique générée (selon le rythme)</option>
+    <option value="aucun">Sans son</option>
+  </select>
+
+  <label for="d-qual">Qualité</label>
+  <select id="d-qual"><option value="720">Normale (720 px)</option><option value="1080">HD (1080 px, plus lent)</option></select>
+
+  <button class="go" id="d-go">Faire danser</button>
+  <div class="barre"><i></i></div>
+  <div class="etat"></div>
+  <canvas id="d-apercu" hidden></canvas>
+  <div class="res"></div>
 </section>
 
+<!-- ===== IMAGE ===== -->
 <section id="image">
-<label>Décris l'image</label>
-<textarea id="pi" rows="4" placeholder="Une paire de baskets blanches sur un podium, éclairage studio, photo réaliste"></textarea>
-<label>Format</label>
-<select id="fi"><option value="1080x1920">Vertical (statut)</option><option value="1920x1080">Horizontal</option><option value="1440x1440">Carré</option></select>
-<div class="prix">Environ 0,05 $ par image.</div>
-<button class="go">Créer l'image</button>
-<div class="etat"></div><div class="res"></div>
+  <p class="aide">Écris ce que tu veux : les mots (soleil, mer, nuit, ville, forêt, neige, fête, luxe...) choisissent un décor dessiné. Ajoute ton titre, un prix, ton contact : tu obtiens une affiche.</p>
+  <label for="i-titre">Titre</label>
+  <input id="i-titre" placeholder="Soldes sur les sacs" maxlength="80">
+  <label for="i-sous">Sous-titre</label>
+  <input id="i-sous" placeholder="Nouvelle collection de chaussures" maxlength="120">
+  <label for="i-decor">Décor (mots clés)</label>
+  <input id="i-decor" placeholder="ville de nuit, luxe" maxlength="120">
+  <label for="i-prix">Prix ou offre (facultatif)</label>
+  <input id="i-prix" placeholder="-30 %" maxlength="20">
+  <label for="i-contact">Contact (facultatif)</label>
+  <input id="i-contact" placeholder="WhatsApp +237 6XX XX XX XX" maxlength="80">
+  <label for="i-theme">Style du texte</label>
+  <select id="i-theme"><option value="auto">Automatique</option><option value="luxe">Luxe doré</option><option value="neon">Néon</option><option value="clair">Clair</option></select>
+  <label for="i-format">Format</label>
+  <select id="i-format"><option value="1080x1920">Vertical (statut WhatsApp)</option><option value="1080x1080">Carré (Instagram)</option><option value="1920x1080">Horizontal</option></select>
+  <label for="i-photo">Utiliser ta photo comme fond (facultatif)</label>
+  <input id="i-photo" type="file" accept="image/*">
+  <button class="go" id="i-go">Créer l'image</button>
+  <div class="etat"></div>
+  <div class="res"></div>
 </section>
 
+<!-- ===== VIDEO ===== -->
 <section id="video">
-<label>Décris la vidéo</label>
-<textarea id="pv" rows="4" placeholder="Un sac en cuir qui tourne lentement, lumière douce, rendu cinéma"></textarea>
-<label>Format</label>
-<select id="fv"><option>9:16</option><option>16:9</option><option>1:1</option></select>
-<label>Durée</label>
-<select id="dv"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option></select>
-<div class="prix">720p avec son, 0,112 $/s (5 s ≈ 0,56 $).</div>
-<button class="go">Créer la vidéo</button>
-<div class="etat"></div><div class="res"></div>
+  <p class="aide">Chaque ligne de ton texte devient une scène animée (décor ou photo + texte mot par mot). Idéal pour un statut ou une promo.</p>
+  <label for="v-texte">Texte (une scène par ligne)</label>
+  <textarea id="v-texte" rows="6" placeholder="Nouvelle collection&#10;Chaussures et sacs de qualité&#10;Livraison rapide à Douala&#10;Écris-nous sur WhatsApp"></textarea>
+  <label for="v-photos">Photos de tes produits (facultatif, plusieurs possibles)</label>
+  <input id="v-photos" type="file" accept="image/*" multiple>
+  <label for="v-contact">Dernière carte : contact (facultatif)</label>
+  <input id="v-contact" placeholder="kevinshop · WhatsApp +237 6XX XX XX XX" maxlength="100">
+  <label for="v-format">Format</label>
+  <select id="v-format"><option value="720x1280">Vertical (statut)</option><option value="720x720">Carré</option><option value="1280x720">Horizontal</option></select>
+  <label for="v-sec">Durée d'une scène</label>
+  <select id="v-sec"><option value="2.5">Rapide (2,5 s)</option><option value="3.5" selected>Normale (3,5 s)</option><option value="5">Lente (5 s)</option></select>
+  <label for="v-musique">Musique</label>
+  <select id="v-musique"><option value="auto">Musique générée (automatique)</option><option value="afrobeat">Afrobeat</option><option value="pop">Pop</option><option value="lofi">Lo-fi calme</option><option value="hiphop">Hip-hop</option><option value="electro">Électro</option><option value="calme">Ambiance calme</option><option value="aucune">Sans musique</option></select>
+  <p class="aide">Garde l'écran allumé et reste sur cette page pendant la création : la vidéo est enregistrée en temps réel.</p>
+  <button class="go" id="v-go">Créer la vidéo</button>
+  <div class="barre"><i></i></div>
+  <div class="etat"></div>
+  <div class="res"></div>
 </section>
 
+<!-- ===== MUSIQUE ===== -->
 <section id="musique">
-<label>Titre</label>
-<input id="mt" placeholder="Soleil de Douala">
-<label>Style</label>
-<input id="ms" placeholder="Afrobeat joyeux, voix féminine, 105 BPM">
-<label>Paroles (facultatif : sinon l'IA les écrit)</label>
-<textarea id="mp" rows="6" maxlength="3500"></textarea>
-<label><input id="mi" type="checkbox"> Instrumental (sans voix)</label>
-<div class="prix">0,15 $ par morceau.</div>
-<button class="go">Créer la musique</button>
-<div class="etat"></div><div class="res"></div>
+  <p class="aide">Le titre et le texte donnent le style, le rythme et la mélodie. Le morceau est instrumental (sans voix chantée). Même texte = même morceau.</p>
+  <label for="m-titre">Titre</label>
+  <input id="m-titre" placeholder="Soleil de Douala" maxlength="80">
+  <label for="m-texte">Texte ou ambiance</label>
+  <textarea id="m-texte" rows="4" placeholder="Joyeux, dansant, été, fête"></textarea>
+  <label for="m-style">Style</label>
+  <select id="m-style">
+    <option value="auto">Automatique (selon les mots)</option>
+    <option value="afrobeat">Afrobeat</option>
+    <option value="pop">Pop</option>
+    <option value="lofi">Lo-fi calme</option>
+    <option value="hiphop">Hip-hop</option>
+    <option value="electro">Électro / dance</option>
+    <option value="calme">Ambiance calme</option>
+  </select>
+  <label for="m-duree">Durée : <b id="m-duree-v">60</b> s</label>
+  <input id="m-duree" type="range" min="20" max="120" step="5" value="60">
+  <button class="go" id="m-go">Créer la musique</button>
+  <div class="etat"></div>
+  <div class="res"></div>
 </section>
 
-<script>
-const $ = id => document.getElementById(id);
-const lire = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
-const ecrire = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
-const pause = ms => new Promise(r => setTimeout(r, ms));
+<footer>
+  <a href="fal.html">Version IA en ligne (fal.ai, payante)</a>
+</footer>
 
-$('cle').value = lire('cle_fal');
-$('cle').oninput = e => ecrire('cle_fal', e.target.value.trim());
-if (!$('cle').value) $('reglages').open = true;
-
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav button, section').forEach(x => x.classList.remove('on'));
-  b.classList.add('on');
-  $(b.dataset.t).classList.add('on');
-});
-
-function dataURI(fichier, maxMo) {
-  if (!fichier) throw new Error('Choisis d\'abord le fichier demandé.');
-  if (fichier.size > maxMo * 1048576) throw new Error(`Fichier trop lourd (${maxMo} Mo max).`);
-  return new Promise((ok, ko) => {
-    const r = new FileReader();
-    r.onload = () => ok(r.result);
-    r.onerror = () => ko(new Error('Lecture du fichier impossible.'));
-    r.readAsDataURL(fichier);
-  });
-}
-
-async function api(url, options = {}) {
-  const cle = $('cle').value.trim();
-  if (!cle) throw new Error('Ajoute ta clé API fal.ai en haut de la page.');
-  const r = await fetch(url, { ...options, headers: { Authorization: 'Key ' + cle, 'Content-Type': 'application/json' } });
-  const txt = await r.text();
-  let d; try { d = JSON.parse(txt); } catch { d = { detail: txt }; }
-  if (!r.ok) {
-    const e = new Error(`Erreur ${r.status} : ${JSON.stringify(d.detail || d).slice(0, 300)}`);
-    e.code = r.status;
-    throw e;
-  }
-  return d;
-}
-
-// Une demande déjà envoyée est mémorisée : on la reprend au lieu de la repayer.
-async function suivre(section, demande) {
-  const etat = section.querySelector('.etat'), res = section.querySelector('.res');
-  const bouton = section.querySelector('.go');
-  const memo = 'attente_' + section.id;
-  bouton.disabled = true;
-  const debut = Date.now();
-  try {
-    let echecs = 0;
-    for (;;) {
-      try {
-        const s = await api(demande.status_url);
-        echecs = 0;
-        if (s.status === 'COMPLETED') break;
-        etat.textContent = `${s.status === 'IN_QUEUE' ? 'En file d\'attente' : 'Génération en cours'}… ${Math.round((Date.now() - debut) / 1000)} s`;
-      } catch (e) {
-        if (e.code || ++echecs > 20) throw e;
-        etat.textContent = 'Connexion instable, nouvel essai…';
-      }
-      await pause(4000);
-    }
-    const d = await api(demande.response_url);
-    afficher(res, d);
-    etat.textContent = 'Terminé. Télécharge vite le résultat pour le garder.';
-    ecrire(memo, '');
-  } catch (e) {
-    etat.textContent = e.message;
-    if (e.code && e.code !== 401 && e.code !== 403) ecrire(memo, '');
-  } finally {
-    bouton.disabled = false;
-  }
-}
-
-function afficher(res, d) {
-  const url = d.video?.url || d.audio?.url || d.images?.[0]?.url;
-  if (!url) throw new Error('Réponse sans fichier.');
-  const el = document.createElement(d.video ? 'video' : d.audio ? 'audio' : 'img');
-  el.src = url;
-  if (el.tagName !== 'IMG') el.controls = true;
-  const lien = document.createElement('a');
-  lien.href = url; lien.target = '_blank'; lien.textContent = 'Ouvrir / télécharger';
-  res.replaceChildren(el, lien);
-}
-
-const demandes = {
-  async danse() {
-    const image_url = await dataURI($('photo').files[0], 8);
-    const video_url = await dataURI($('ref').files[0], 20);
-    return [`fal-ai/kling-video/v3/${$('qd').value}/motion-control`,
-      { image_url, video_url, character_orientation: 'video', keep_original_sound: $('son').checked }];
-  },
-  async image() {
-    const prompt = $('pi').value.trim();
-    if (!prompt) throw new Error('Décris l\'image.');
-    const [width, height] = $('fi').value.split('x').map(Number);
-    return ['fal-ai/flux-2-pro', { prompt, image_size: { width, height } }];
-  },
-  async video() {
-    const prompt = $('pv').value.trim();
-    if (!prompt) throw new Error('Décris la vidéo.');
-    return ['fal-ai/kling-video/v3/turbo/standard/text-to-video',
-      { prompt, aspect_ratio: $('fv').value, duration: $('dv').value }];
-  },
-  async musique() {
-    const titre = $('mt').value.trim(), style = $('ms').value.trim();
-    const lyrics = $('mp').value.trim(), instru = $('mi').checked;
-    if (!titre && !style) throw new Error('Donne au moins un titre ou un style.');
-    const prompt = `Chanson intitulée « ${titre || 'Sans titre'} ». ${style}`.slice(0, 2000);
-    return ['fal-ai/minimax-music/v2.6',
-      { prompt, lyrics: instru ? '' : lyrics, is_instrumental: instru, lyrics_optimizer: !instru && !lyrics }];
-  }
-};
-
-document.querySelectorAll('section').forEach(section => {
-  const bouton = section.querySelector('.go');
-  bouton.onclick = async () => {
-    const etat = section.querySelector('.etat');
-    bouton.disabled = true;
-    etat.textContent = 'Envoi…';
-    try {
-      const [modele, corps] = await demandes[section.id]();
-      const d = await api('https://queue.fal.run/' + modele, { method: 'POST', body: JSON.stringify(corps) });
-      const demande = { status_url: d.status_url, response_url: d.response_url };
-      ecrire('attente_' + section.id, JSON.stringify(demande));
-      await suivre(section, demande);
-    } catch (e) {
-      etat.textContent = e.message;
-      bouton.disabled = false;
-    }
-  };
-  const enAttente = lire('attente_' + section.id);
-  if (enAttente && $('cle').value) suivre(section, JSON.parse(enAttente));
-});
-</script>
+<script src="js/util.js"></script>
+<script src="js/music.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/video.js"></script>
+<script src="js/dance.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
