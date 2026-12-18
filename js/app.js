@@ -170,7 +170,7 @@ $('#d-go').onclick = async () => {
       motion = await extractMotion(refFile, {
         fps: 10, maxSeconds: +$('#d-max').value, mirror: $('#d-mirror').checked,
         onStage: msg => status(p, msg, 0),
-        onProgress: v => status(p, 'Analyse des mouvements… ' + Math.round(v * 100) + ' %', v * 0.5)
+        onProgress: v => { const b = $('.barre i', p); if (b) b.style.width = Math.round(v * 50) + '%'; }
       });
       duree = motion.duration;
     } else {

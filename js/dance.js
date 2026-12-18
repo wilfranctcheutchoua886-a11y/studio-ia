@@ -51,8 +51,7 @@ async function loadMediaPipe() {
           baseOptions: { modelAssetPath: new URL(s.model, location.href).href, delegate },
           runningMode: 'IMAGE', numPoses: 1, outputSegmentationMasks: true
         });
-        let lm;
-        try { lm = await make('GPU'); } catch (e) { lm = await make('CPU'); }
+        const lm = await make('CPU');
         MP.lm = lm; MP.mode = 'IMAGE';
         return lm;
       } catch (e) { lastErr = e; }
@@ -166,40 +165,58 @@ async function extractMotion(file, opts) {
     } catch (e) { /* image ignorée */ }
     return null;
   };
-  const samples = [];          /* { t, pts } relevés pendant la lecture */
-  if (opts.onStage) opts.onStage('Analyse des mouvements…');
-  if (video.requestVideoFrameCallback) {
-    /* lecture unique de la vidéo : beaucoup plus rapide que de sauter image par image */
-    await new Promise((resolve, reject) => {
-      let next = 0, lastTs = 0, done = false;
-      const finish = () => { if (!done) { done = true; video.pause(); resolve(); } };
-      const guard = setTimeout(finish, (dur + 20) * 1000);
+  const samples = [];          /* { t, pts } relevés */
+  const countOk = () => samples.filter(x => x.pts).length;
+  video.style.cssText = 'position:fixed;left:-9999px;top:0;width:4px;height:4px;opacity:0.01;pointer-events:none';
+  document.body.appendChild(video);
+  let lastTs = 0;
+  const stage = (t, k) => { if (opts.onStage) opts.onStage('Analyse des mouvements… ' + Math.round(Math.min(1, t / dur) * 100) + ' % (' + k + ' images)'); if (opts.onProgress) opts.onProgress(Math.min(1, t / dur)); };
+
+  async function passeLecture() {
+    await new Promise((resolve) => {
+      let next = 0, done = false, lastBeat = performance.now();
+      const finish = () => { if (!done) { done = true; clearInterval(watch); try { video.pause(); } catch (e) { /* ok */ } resolve(); } };
+      const watch = setInterval(() => { if (performance.now() - lastBeat > 7000) finish(); }, 1000);
       video.onended = finish;
-      video.onerror = () => { if (!done) { done = true; reject(new Error('Vidéo illisible.')); } };
+      video.onerror = finish;
       const cb = (now, meta) => {
         if (done) return;
+        lastBeat = performance.now();
         const t = meta.mediaTime;
-        if (t >= dur) { clearTimeout(guard); finish(); return; }
+        if (t >= dur) { finish(); return; }
         if (t >= next) {
           lastTs = Math.max(lastTs + 1, Math.round(t * 1000) + 1);
           samples.push({ t, pts: detect(t, lastTs) });
           next = t + 1 / fps;
-          if (opts.onProgress) opts.onProgress(Math.min(1, t / dur));
+          stage(t, samples.length);
         }
         video.requestVideoFrameCallback(cb);
       };
       video.requestVideoFrameCallback(cb);
       video.currentTime = 0;
-      video.play().catch(err => { if (!done) { done = true; reject(err); } });
+      const pr = video.play();
+      if (pr && pr.catch) pr.catch(() => finish());
     });
-  } else {
+  }
+
+  async function passeSauts() {
+    samples.length = 0;
     for (let i = 0; i < n; i++) {
       const t = i / fps;
-      await seekTo(video, t);
-      samples.push({ t, pts: detect(t, Math.round(t * 1000) + 1) });
-      if (opts.onProgress) opts.onProgress((i + 1) / n);
+      try { await seekTo(video, t); } catch (e) { continue; }
+      lastTs = Math.max(lastTs + 1, Math.round(t * 1000) + 1);
+      samples.push({ t, pts: detect(t, lastTs) });
+      stage(t, samples.length);
     }
   }
+
+  if (opts.onStage) opts.onStage('Analyse des mouvements…');
+  if (video.requestVideoFrameCallback) await passeLecture();
+  if (countOk() < Math.max(3, n * 0.2)) {
+    if (opts.onStage) opts.onStage('Lecture bloquée : autre méthode d\'analyse…');
+    await passeSauts();
+  }
+  video.remove();
   URL.revokeObjectURL(url);
   /* remise sur une grille régulière : image la plus proche dans le temps */
   const raw = [];
