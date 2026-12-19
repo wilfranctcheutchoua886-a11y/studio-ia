@@ -20,7 +20,7 @@ async function wanFetchJson(url, opts) {
   let d = null;
   try { d = JSON.parse(txt); } catch (e) { /* texte brut */ }
   if (!r.ok) {
-    const m = d && (d.detail || d.error) ? JSON.stringify(d.detail || d.error) : txt.slice(0, 200);
+    const m = d && (d.detail || d.error) ? JSON.stringify(d.detail || d.error) : txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 80);
     const err = new Error('Erreur ' + r.status + ' : ' + m);
     err.code = r.status;
     throw err;
@@ -80,18 +80,30 @@ async function runWan(opts) {
   if (opts.token) headers.Authorization = 'Bearer ' + opts.token.trim();
 
   say('Connexion au service Wan 2.2 Animate…');
-  let cfg;
-  try {
-    cfg = await wanFetchJson(host + '/config', { headers });
-  } catch (e) {
-    throw new Error("Le service Wan n'est pas joignable (" + e.message + "). La démo est peut-être en veille, retirée ou saturée. Réessaie dans quelques minutes.");
+  /* Gradio 5 peut servir sa config à /config ou sous /gradio_api ; on essaie les deux */
+  let cfg = null, prefix = '', lastErr = null;
+  for (const [p, path] of [['', '/config'], ['/gradio_api', '/gradio_api/config'], ['/gradio_api', '/config']]) {
+    try {
+      const c = await wanFetchJson(host + path, { headers });
+      if (c && typeof c === 'object') { cfg = c; prefix = c.api_prefix || p; break; }
+    } catch (e) { lastErr = e; }
   }
-  const prefix = cfg.api_prefix || '';
-  /* trouve la fonction qui prend 4 entrées : photo, vidéo, mode, qualité */
-  const deps = (cfg.dependencies || []).filter(d => d.api_name && (d.inputs || []).length === 4);
-  const dep = deps[0];
-  if (!dep) throw new Error("La démo a changé : je ne trouve plus la fonction de génération. Utilise le site de la démo directement.");
-  const api = dep.api_name;
+  let api = 'predict';
+  if (cfg) {
+    const deps = (cfg.dependencies || []).filter(d => d.api_name && (d.inputs || []).length === 4);
+    if (deps[0]) api = deps[0].api_name;
+  } else {
+    /* config introuvable : on tente quand même avec l'adresse standard */
+    prefix = '/gradio_api';
+    try {
+      const inf = await wanFetchJson(host + prefix + '/info', { headers });
+      const k = Object.keys((inf && inf.named_endpoints) || {})[0];
+      if (k) api = k.replace(/^\//, '');
+    } catch (e) {
+      const m = String((lastErr && lastErr.message) || (e && e.message) || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 80);
+      throw new Error("Le service Wan ne répond pas (" + m + "). La démo est probablement arrêtée, retirée ou en maintenance. Essaie plus tard, ou change la « démo utilisée » dans les réglages avancés.");
+    }
+  }
 
   say('Envoi de la photo et de la vidéo…');
   const form = new FormData();
