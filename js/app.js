@@ -101,20 +101,27 @@ $('#v-go').onclick = async () => {
 
 /* ================= DANSE ================= */
 const dance = { img: null, mask: null, editor: null };
+try { $('#d-wan-token').value = localStorage.getItem('hf_token') || ''; } catch (e) { /* ok */ }
+$('#d-wan-token').oninput = e => { try { localStorage.setItem('hf_token', e.target.value.trim()); } catch (err) { /* ok */ } };
 
 dance.editor = new JointEditor($('#d-points'), () => {});
 
-$('#d-mvt').onchange = () => {
-  const vid = $('#d-mvt').value === 'video';
+function majDanse() {
+  const mvt = $('#d-mvt').value;
+  const vid = mvt === 'video', wan = mvt === 'wan';
   $('#d-ref').hidden = !vid;
-  $('#d-pre').hidden = vid;
+  $('#d-wan').hidden = !wan;
+  $('#d-pre').hidden = vid || wan;
+  $('#d-editeur').hidden = wan || !dance.img;
   const sel = $('#d-son');
   const keep = sel.value;
   sel.innerHTML = '<option value="musique">Musique générée</option>' +
     (vid ? '<option value="orig">Son de la vidéo de référence</option>' : '') +
     '<option value="aucun">Sans son</option>';
   sel.value = Array.from(sel.options).some(o => o.value === keep) ? keep : (vid ? 'orig' : 'musique');
-};
+  $$('#danse > label[for="d-son"], #d-son, #danse > label[for="d-qual"], #d-qual').forEach(el => { el.hidden = wan; });
+}
+$('#d-mvt').onchange = majDanse;
 
 $('#d-photo').onchange = async e => {
   const f = e.target.files[0];
@@ -126,7 +133,7 @@ $('#d-photo').onchange = async e => {
     dance.mask = null;
     const wc = workCanvas(dance.img, 540, 960);
     dance.editor.setPhoto(wc, defaultJoints());
-    $('#d-editeur').hidden = false;
+    majDanse();
     status(p, 'Place les points sur les articulations, ou touche « Détecter la personne automatiquement ».');
   } catch (err) {
     status(p, err.message);
@@ -156,6 +163,36 @@ $('#d-go').onclick = async () => {
   if (!dance.img) { status(p, "Choisis d'abord une photo."); return; }
   busy(p, true);
   try {
+    if ($('#d-mvt').value === 'wan') {
+      const vf = $('#d-wan-video').files[0];
+      const pf = $('#d-photo').files[0];
+      if (!pf) throw new Error("Choisis d'abord une photo (point 1).");
+      if (!vf) throw new Error('Choisis la vidéo de danse.');
+      if (vf.size > 200 * 1048576) throw new Error('Vidéo trop lourde (200 Mo maximum).');
+      const res = await runWan({
+        photo: pf, video: vf, space: $('#d-wan-space').value, token: $('#d-wan-token').value,
+        quality: $('#d-wan-qual').value, mode: $('#d-wan-mode').value, onStatus: m => status(p, m)
+      });
+      const box = $('.res', p);
+      box.replaceChildren();
+      const el = document.createElement('video');
+      el.src = res.blob ? URL.createObjectURL(res.blob) : res.url;
+      el.controls = true; el.playsInline = true;
+      box.appendChild(el);
+      if (res.blob) {
+        const b = document.createElement('button');
+        b.className = 'go sec'; b.textContent = 'Enregistrer danse-wan.mp4';
+        b.onclick = () => saveBlob(res.blob, 'danse-wan.mp4');
+        box.appendChild(b);
+      } else {
+        const l = document.createElement('a');
+        l.href = res.url; l.target = '_blank'; l.textContent = 'Ouvrir / télécharger la vidéo';
+        l.style.cssText = 'display:block;margin-top:10px;color:#8fd3ff';
+        box.appendChild(l);
+      }
+      status(p, 'Terminé.');
+      return;
+    }
     const hd = $('#d-qual').value === '1080';
     const work = hd ? workCanvas(dance.img, 1080, 1920) : workCanvas(dance.img, 720, 1280);
     const joints = JSON.parse(JSON.stringify(dance.editor.joints));

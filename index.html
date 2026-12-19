@@ -39,7 +39,8 @@
     <option value="preset:mains">Danse : Mains en l'air</option>
     <option value="preset:pas">Danse : Pas chassé</option>
     <option value="preset:robot">Danse : Robot</option>
-    <option value="video">Copier une vidéo de référence</option>
+    <option value="video">Copier une vidéo de référence (marionnette, sur le téléphone)</option>
+    <option value="wan">Rendu réaliste : Wan 2.2 Animate (en ligne)</option>
   </select>
 
   <div id="d-ref" hidden>
@@ -49,6 +50,24 @@
     <select id="d-max"><option value="8" selected>8 secondes (rapide)</option><option value="15">15 secondes</option><option value="30">30 secondes (long)</option></select>
     <label class="ligne"><input id="d-mirror" type="checkbox"> Inverser gauche / droite</label>
     <p class="aide">Cette option charge un détecteur de pose (environ 6 Mo) la première fois et demande Internet. Dans l'APK, il est déjà inclus.</p>
+  </div>
+
+  <div id="d-wan" hidden>
+    <p class="aide"><b>Rendu proche de Viggle.</b> La photo prend les mouvements de la vidéo avec un vrai modèle d'IA, calculé en ligne par une démo publique de Wan 2.2 Animate. Choisis ta photo ci-dessus (point 1) et ta vidéo de danse ci-dessous.</p>
+    <label for="d-wan-video">Vidéo de danse (2 à 30 s ; 5 à 10 s recommandé, moins de 200 Mo)</label>
+    <input id="d-wan-video" type="file" accept="video/*">
+    <label for="d-wan-qual">Qualité</label>
+    <select id="d-wan-qual"><option value="wan-std">Standard (plus rapide)</option><option value="wan-pro">Pro (meilleure, plus lente)</option></select>
+    <label for="d-wan-mode">Mode</label>
+    <select id="d-wan-mode"><option value="wan2.2-animate-move">Ta photo danse (recommandé)</option><option value="wan2.2-animate-mix">Ta personne remplace celle de la vidéo</option></select>
+    <details>
+      <summary>Réglages avancés</summary>
+      <label for="d-wan-space">Démo utilisée</label>
+      <input id="d-wan-space" value="Wan-AI/Wan2.2-Animate" autocapitalize="off" spellcheck="false">
+      <label for="d-wan-token">Jeton Hugging Face (facultatif, pour de meilleurs quotas)</label>
+      <input id="d-wan-token" type="password" autocomplete="off" placeholder="hf_...">
+    </details>
+    <p class="aide">Ton jeton et tes fichiers sont envoyés au service en ligne. N'envoie pas de photo privée. Cette option demande Internet, peut avoir une file d'attente et dépend d'un service que je ne contrôle pas.</p>
   </div>
 
   <div id="d-pre">
@@ -153,6 +172,7 @@
 <script src="js/scenes.js"></script>
 <script src="js/video.js"></script>
 <script src="js/dance.js"></script>
+<script src="js/wan.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
