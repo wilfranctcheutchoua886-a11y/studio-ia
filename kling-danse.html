@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Danse Kling</title>
+<style>
+  body{margin:0;padding:16px;background:#111;color:#eee;font-family:system-ui,sans-serif}
+  .bloc{background:#222;padding:15px;border-radius:15px;margin:10px 0}
+  h3{margin:0 0 10px}
+  input,select{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:none;background:#333;color:#fff;font-size:16px}
+  button{width:100%;padding:18px;background:#ff2d95;color:#fff;border:none;border-radius:15px;font-size:18px;font-weight:bold}
+  button:disabled{opacity:.5}
+  #statut{color:#ffcc00;font-weight:bold;white-space:pre-wrap}
+  img,video{max-width:100%;border-radius:10px;display:none;margin-top:10px}
+  small{color:#aaa}
+</style>
+</head>
+<body>
+
+<div class="bloc">
+  <h3>0. Clé fal.ai</h3>
+  <input type="password" id="cle" placeholder="Colle ta clé ici" autocomplete="off">
+  <small>Elle reste seulement sur ce téléphone. Ne la mets jamais dans le code ni sur GitHub.</small>
+</div>
+
+<div class="bloc">
+  <h3>1. Ta photo</h3>
+  <input type="file" id="photo" accept="image/*">
+  <img id="apercuPhoto" alt="">
+</div>
+
+<div class="bloc">
+  <h3>2. Vidéo de danse</h3>
+  <input type="file" id="video" accept="video/*">
+  <video id="apercuVideo" controls playsinline></video>
+</div>
+
+<div class="bloc">
+  <h3>3. Décris le fond</h3>
+  <input type="text" id="prompt" value="in a street in Douala, daylight, realistic">
+</div>
+
+<div class="bloc">
+  <h3>4. Qualité</h3>
+  <select id="qualite">
+    <option value="standard">Standard (moins cher)</option>
+    <option value="pro">Pro (meilleure)</option>
+  </select>
+</div>
+
+<button id="go">CRÉER LA VIDÉO 🎬</button>
+<p id="statut"></p>
+<video id="resultat" controls playsinline style="width:100%"></video>
+<a id="lien" style="display:none;color:#8fd3ff" target="_blank">Ouvrir / télécharger la vidéo</a>
+
+<script>
+const $ = id => document.getElementById(id);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+function lire(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function ecrire(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+$('cle').value = lire('cle_fal');
+$('cle').oninput = e => ecrire('cle_fal', e.target.value.trim());
+
+$('photo').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $('apercuPhoto').src = URL.createObjectURL(f);
+  $('apercuPhoto').style.display = 'block';
+};
+$('video').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $('apercuVideo').src = URL.createObjectURL(f);
+  $('apercuVideo').style.display = 'block';
+};
+
+function dataURI(fichier, maxMo) {
+  if (fichier.size > maxMo * 1048576) throw new Error('Fichier trop lourd (' + maxMo + ' Mo maximum).');
+  return new Promise((ok, ko) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => ko(new Error('Lecture du fichier impossible.'));
+    r.readAsDataURL(fichier);
+  });
+}
+
+async function api(url, options) {
+  const cle = $('cle').value.trim();
+  if (!cle) throw new Error('Ajoute ta clé fal.ai (étape 0).');
+  const r = await fetch(url, Object.assign({}, options, {
+    headers: { Authorization: 'Key ' + cle, 'Content-Type': 'application/json' }
+  }));
+  const txt = await r.text();
+  let d;
+  try { d = JSON.parse(txt); } catch (e) { d = { detail: txt }; }
+  if (!r.ok) {
+    const err = new Error('Erreur ' + r.status + ' : ' + JSON.stringify(d.detail || d).slice(0, 300));
+    err.code = r.status;
+    throw err;
+  }
+  return d;
+}
+
+$('go').onclick = async () => {
+  const statut = $('statut');
+  const photo = $('photo').files[0];
+  const video = $('video').files[0];
+  if (!photo) { statut.textContent = "Choisis d'abord ta photo."; return; }
+  if (!video) { statut.textContent = "Choisis d'abord la vidéo de danse."; return; }
+  if (!$('cle').value.trim()) { statut.textContent = 'Ajoute ta clé fal.ai (étape 0).'; return; }
+
+  $('go').disabled = true;
+  $('resultat').style.display = 'none';
+  $('lien').style.display = 'none';
+  try {
+    statut.textContent = '⏳ Préparation des fichiers…';
+    const image_url = await dataURI(photo, 8);
+    const video_url = await dataURI(video, 20);
+    const corps = {
+      image_url, video_url,
+      character_orientation: 'video',
+      keep_original_sound: true
+    };
+    const texte = $('prompt').value.trim();
+    if (texte) corps.prompt = texte;
+
+    statut.textContent = '⏳ Envoi à Kling…';
+    const modele = 'fal-ai/kling-video/v3/' + $('qualite').value + '/motion-control';
+    const d = await api('https://queue.fal.run/' + modele, { method: 'POST', body: JSON.stringify(corps) });
+
+    const debut = Date.now();
+    let echecs = 0;
+    for (;;) {
+      try {
+        const s = await api(d.status_url);
+        echecs = 0;
+        if (s.status === 'COMPLETED') break;
+        statut.textContent = (s.status === 'IN_QUEUE' ? "⏳ En file d'attente" : '⏳ Génération en cours') +
+          '… ' + Math.round((Date.now() - debut) / 1000) + ' s';
+      } catch (e) {
+        if (e.code || ++echecs > 20) throw e;
+        statut.textContent = 'Connexion instable, nouvel essai…';
+      }
+      await pause(4000);
+    }
+    const res = await api(d.response_url);
+    const url = res.video && res.video.url;
+    if (!url) throw new Error('Réponse sans vidéo.');
+    $('resultat').src = url;
+    $('resultat').style.display = 'block';
+    $('lien').href = url;
+    $('lien').style.display = 'block';
+    statut.textContent = '✅ Terminé. Télécharge vite la vidéo pour la garder.';
+  } catch (e) {
+    statut.textContent = '⚠️ ' + e.message;
+  } finally {
+    $('go').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
