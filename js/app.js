@@ -10,7 +10,10 @@ $$('#onglets button').forEach(b => b.onclick = () => {
 
 function busy(panel, on) {
   $$('.go', panel).forEach(b => { b.disabled = on; });
+  window.__annule = false;
+  $('#annuler').hidden = !on;
 }
+$('#annuler').onclick = () => { window.__annule = true; $('#annuler').hidden = true; };
 
 /* ================= MUSIQUE ================= */
 $('#m-duree').oninput = e => { $('#m-duree-v').textContent = e.target.value; };

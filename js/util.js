@@ -158,9 +158,11 @@ async function recordCanvas(canvas, opts) {
   rec.start(500);
   const t0 = performance.now();
   for (const s of started) { try { await s(); } catch (e) { /* son ignoré */ } }
+  let annule = false;
   await new Promise(resolve => {
     function frame() {
       const t = (performance.now() - t0) / 1000;
+      if (window.__annule) { annule = true; resolve(); return; }
       if (t >= opts.duration) { resolve(); return; }
       opts.draw(t);
       if (opts.onProgress) opts.onProgress(t / opts.duration);
@@ -168,13 +170,14 @@ async function recordCanvas(canvas, opts) {
     }
     requestAnimationFrame(frame);
   });
-  opts.draw(opts.duration);
-  await pause(250);
+  if (!annule) opts.draw(opts.duration);
+  await pause(annule ? 0 : 250);
   if (rec.state !== 'inactive') rec.stop();
   await done;
   if (opts.audio && opts.audio.element) opts.audio.element.pause();
   stream.getTracks().forEach(t => t.stop());
   if (actx) actx.close();
+  if (annule) throw new Error('Annulé.');
   const type = rec.mimeType || mime || 'video/webm';
   return { blob: new Blob(chunks, { type }), ext: type.indexOf('mp4') >= 0 ? 'mp4' : 'webm' };
 }
